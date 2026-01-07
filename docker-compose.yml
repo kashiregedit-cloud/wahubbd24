@@ -1,0 +1,30 @@
+version: '3.8'
+services:
+  waha-core:
+    # image: devlikeapro/waha:latest
+    image: habibahammed/waha-core:latest
+    build:
+      context: .
+      args:
+        USE_BROWSER: chromium
+        WHATSAPP_DEFAULT_ENGINE: WEBJS
+    ports:
+      - "3000:3000"
+    environment:
+      - HOST=0.0.0.0
+      - WAHA_API_KEY=my-secure-key-8061c
+      - WAHA_API_KEY_PLAIN=my-secure-key-8061c
+      - WAHA_DASHBOARD_NO_PASSWORD=true
+      - WHATSAPP_DEFAULT_ENGINE=WEBJS
+      - PORT=3000
+      - WAHA_RUN_XVFB=true
+      - WAHA_LOCAL_STORE_BASE_DIR=/app/.sessions
+      - WAHA_WEBJS_OVERRIDE_DEVICE_NAME=true
+      - WAHA_WEBJS_DEVICE_NAME=AutomationHubBD
+      - WAHA_WEBJS_USER_AGENT=AutomationHubBD/1.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36
+      - WHATSAPP_DOWNLOAD_MEDIA=true
+      - WHATSAPP_FILES_FOLDER=/app/media
+    volumes:
+      - ./media:/app/media
+      - ./sessions:/app/.sessions
+    restart: unless-stopped
