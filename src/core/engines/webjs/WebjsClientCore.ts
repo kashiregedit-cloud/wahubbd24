@@ -66,7 +66,7 @@ export class WebjsClientCore extends Client {
     if (enabled !== 'true') {
       return;
     }
-    const name = process.env.WAHA_WEBJS_DEVICE_NAME || 'AutomationHubBD';
+    const name = process.env.WAHA_WEBJS_DEVICE_NAME || 'Wahub';
     try {
       await (this.pupPage as any).evaluateOnNewDocument((brand) => {
         try {
@@ -308,6 +308,7 @@ export class WebjsClientCore extends Client {
           }
           if (
             filter['filter.timestamp.lte'] != null &&
+            filter['filter.timestamp.lte'] > 0 &&
             m.t > filter['filter.timestamp.lte']
           ) {
             return false;
@@ -333,7 +334,10 @@ export class WebjsClientCore extends Client {
 
           // Check if the earliest message is already outside the timerange filter
           const earliest = msgs[msgs.length - 1];
-          if (earliest.t < (filter['filter.timestamp.gte'] || Infinity)) {
+          if (
+            filter['filter.timestamp.gte'] != null &&
+            earliest.t < filter['filter.timestamp.gte']
+          ) {
             // Add only messages that pass the filter and stop loading more
             break;
           }

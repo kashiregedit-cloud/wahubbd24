@@ -110,7 +110,7 @@ export class WebhookSender {
     const customHeaders = this.config.customHeaders || [];
     const headers = {
       'content-type': 'application/json',
-      'User-Agent': `AutomationHubBD/${VERSION.version}`,
+      'User-Agent': `Wahub/${VERSION.version}`,
     };
     customHeaders.forEach((header) => {
       headers[header.name] = header.value;

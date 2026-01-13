@@ -20,7 +20,7 @@ export class SwaggerConfiguratorCore {
   }
 
   get title() {
-    return this.config.title || 'WAHA - WhatsApp HTTP API';
+    return this.config.title || 'Wahub - WhatsApp HTTP API';
   }
 
   get description() {
@@ -36,14 +36,14 @@ export class SwaggerConfiguratorCore {
       '<ul>' +
       '<li><a href="https://waha.devlike.pro/" target="_blank">Documentation</a></li>' +
       '<li><a href="https://waha.devlike.pro/docs/how-to/engines/#features" target="_blank">Supported features in engines</a></li>' +
-      '<li><a href="https://github.com/devlikeapro/waha" target="_blank">GitHub - WAHA Core</a></li>' +
+      '<li><a href="https://github.com/devlikeapro/waha" target="_blank">GitHub - Wahub Core</a></li>' +
       '<li><a href="https://github.com/devlikeapro/waha-plu' + // Separate line to pass pre-commit check
-      's" target="_blank">GitHub - WAHA Plus</a></li>' +
+      's" target="_blank">GitHub - Wahub Plus</a></li>' +
       '</ul>' +
-      '<p>Support the project and get WAHA Plus version!</p>' +
+      '<p>Support the project and get Wahub Plus version!</p>' +
       '<ul>' +
       '<li><a href="https://waha.devlike.pro/docs/how-to/plu' + // Separate line to pass pre-commit check
-      's-version/" target="_blank">WAHA Plus</a></li>' +
+      's-version/" target="_blank">Wahub Plus</a></li>' +
       '<li><a href="https://patreon.com/wa_http_api/" target="_blank">Patreon</a></li>' +
       '<li><a href="https://boosty.to/wa-http-api/" target="_blank">Boosty</a></li>' +
       '<li><a href="https://portal.devlike.pro/" target="_blank">Patron Portal</a></li>' +

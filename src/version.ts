@@ -35,7 +35,7 @@ export const VERSION: WAHAEnvironment = {
   tier: 'PLUS',
   browser:
     getEngineName() === WAHAEngine.WEBJS ? getBrowserExecutablePath() : null,
-  Provider: 'AutomationHubBD',
+  Provider: 'Wahub',
   'Contact Developer Wpp Number': '+8801956871403',
 };
 

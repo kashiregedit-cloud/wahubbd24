@@ -45,7 +45,7 @@ export class NowebInMemoryStore implements INowebStore {
   }
 
   bind(ev: any, socket: any) {
-    // this.store.bind(ev);
+    this.store.bind(ev);
     this.socket = socket;
   }
 

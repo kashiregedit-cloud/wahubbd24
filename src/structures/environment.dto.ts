@@ -22,7 +22,7 @@ export class WAHAEnvironment {
   browser: string;
 
   @ApiProperty({
-    example: 'AutomationHubBD',
+    example: 'Wahub',
   })
   Provider?: string;
 

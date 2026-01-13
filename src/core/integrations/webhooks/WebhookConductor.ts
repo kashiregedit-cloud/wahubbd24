@@ -6,7 +6,6 @@ import { WebhookConfig } from '@waha/structures/webhooks.config.dto';
 import { EventWildUnmask } from '@waha/utils/events';
 import { LoggerBuilder } from '@waha/utils/logging';
 import { Logger } from 'pino';
-import { Subscription } from 'rxjs';
 
 export class WebhookConductor {
   private logger: Logger;
@@ -24,15 +23,13 @@ export class WebhookConductor {
     return this.eventUnmask.unmask(events);
   }
 
-  public configure(
-    session: WhatsappSession,
-    webhooks: WebhookConfig[],
-  ): Subscription[] {
-    let subscriptions: Subscription[] = [];
+  public configure(session: WhatsappSession, webhooks: WebhookConfig[]) {
+    const subscriptions: any[] = [];
     for (const webhookConfig of webhooks) {
-      subscriptions = subscriptions.concat(
-        this.configureSingleWebhook(session, webhookConfig),
-      );
+      const subs = this.configureSingleWebhook(session, webhookConfig);
+      if (subs) {
+        subscriptions.push(...subs);
+      }
     }
     return subscriptions;
   }
@@ -40,12 +37,12 @@ export class WebhookConductor {
   private configureSingleWebhook(
     session: WhatsappSession,
     webhook: WebhookConfig,
-  ): Subscription[] {
-    const subscriptions: Subscription[] = [];
+  ) {
     if (!webhook || !webhook.url || webhook.events.length === 0) {
-      return subscriptions;
+      return [];
     }
 
+    const subscriptions: any[] = [];
     const url = webhook.url;
     this.logger.info(`Configuring webhooks for ${url}...`);
     const events = this.getSuitableEvents(webhook.events);

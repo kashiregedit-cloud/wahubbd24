@@ -13,6 +13,7 @@ examples
 .git
 .envs/*
 .env
+n8n_data
 
 # compiled output
 /dist

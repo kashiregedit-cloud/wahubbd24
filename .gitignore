@@ -21,6 +21,7 @@ test.js
 src/dashboard
 .eslintcache
 __pycache__
+n8n_data
 
 # compiled output
 /dist

@@ -69,7 +69,7 @@ async function loadModules(): Promise<typeof AppModuleCore> {
 
 async function bootstrap() {
   const version = getWAHAVersion();
-  logger.info(`WAHA (WhatsApp HTTP API) - Running ${version} version...`);
+  logger.info(`Wahub (WhatsApp HTTP API) - Running ${version} version...`);
   const AppModule = await loadModules();
   const httpsOptions = AppModule.getHttpsOptions(logger);
   const app = await NestFactory.create(AppModule, {

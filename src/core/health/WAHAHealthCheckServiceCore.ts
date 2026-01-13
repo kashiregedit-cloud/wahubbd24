@@ -6,7 +6,20 @@ import { AvailableInPlusVersion } from '../exceptions';
 
 @Injectable()
 export class WAHAHealthCheckServiceCore extends WAHAHealthCheckService {
-  check(): Promise<HealthCheckResult> {
-    throw new AvailableInPlusVersion();
+  async check(): Promise<HealthCheckResult> {
+    return {
+      status: 'ok',
+      info: {
+        'waha-core': {
+          status: 'up',
+        },
+      },
+      error: {},
+      details: {
+        'waha-core': {
+          status: 'up',
+        },
+      },
+    };
   }
 }

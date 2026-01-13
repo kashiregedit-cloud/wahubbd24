@@ -234,6 +234,7 @@ export class AppModuleCore {
   constructor(
     protected config: WhatsappConfigService,
     private dashboardConfig: DashboardConfigServiceCore,
+    private mediaConfig: MediaLocalStorageConfig,
   ) {
     this.startTimestamp = Date.now();
   }
@@ -261,7 +262,7 @@ export class AppModuleCore {
     const exclude = this.config.getExcludedPaths();
     consumer
       .apply(AuthMiddleware)
-      .exclude(...exclude)
+      .exclude(...exclude, `${this.mediaConfig.filesUri}/(.*)`)
       .forRoutes('api', 'health', 'ws');
   }
 }

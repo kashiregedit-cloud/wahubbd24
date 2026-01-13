@@ -159,8 +159,11 @@ import { MeInfo } from '@waha/structures/sessions.dto';
 import {
   BROADCAST_ID,
   DeleteStatusRequest,
+  ImageStatus,
   StatusRequest,
   TextStatus,
+  VideoStatus,
+  VoiceStatus,
 } from '@waha/structures/status.dto';
 import {
   EnginePayload,
@@ -823,12 +826,18 @@ export class WhatsappSessionNoWebCore extends WhatsappSession {
     return true;
   }
 
-  protected setProfilePicture(file: BinaryFile | RemoteFile): Promise<boolean> {
-    throw new AvailableInPlusVersion();
+  protected async setProfilePicture(file: BinaryFile | RemoteFile): Promise<boolean> {
+    const jid = this.getSessionMeInfo().lid || this.getSessionMeInfo().id;
+    const media =
+      'url' in file ? { url: file.url } : Buffer.from(file.data, 'base64');
+    await this.sock.updateProfilePicture(jid, media);
+    return true;
   }
 
-  protected deleteProfilePicture(): Promise<boolean> {
-    throw new AvailableInPlusVersion();
+  protected async deleteProfilePicture(): Promise<boolean> {
+    const jid = this.getSessionMeInfo().lid || this.getSessionMeInfo().id;
+    await this.sock.removeProfilePicture(jid);
+    return true;
   }
 
   /**
@@ -994,10 +1003,47 @@ export class WhatsappSessionNoWebCore extends WhatsappSession {
     return this.sock.sendMessage(chatId, message, options);
   }
 
-  sendLinkCustomPreview(
+  async sendLinkCustomPreview(
     request: MessageLinkCustomPreviewRequest,
   ): Promise<any> {
-    throw new AvailableInPlusVersion();
+    const chatId = toJID(this.ensureSuffix(request.chatId));
+    const options = await this.getMessageOptions(request);
+    
+    let thumbnail: Buffer | null = null;
+    // @ts-ignore
+    if (request.image) {
+        // @ts-ignore
+        if ('url' in request.image) {
+            // @ts-ignore
+            const response = await fetch(request.image.url);
+            const arrayBuffer = await response.arrayBuffer();
+            thumbnail = Buffer.from(arrayBuffer);
+        // @ts-ignore
+        } else if ('data' in request.image) {
+            // @ts-ignore
+            thumbnail = Buffer.from(request.image.data, 'base64');
+        }
+    }
+
+    const msg: any = {
+        // @ts-ignore
+        text: request.url,
+        contextInfo: {
+            externalAdReply: {
+                // @ts-ignore
+                title: request.title,
+                // @ts-ignore
+                body: request.description,
+                thumbnail: thumbnail,
+                // @ts-ignore
+                sourceUrl: request.url,
+                mediaType: 1,
+                renderLargerThumbnail: true,
+                showAdAttribution: true, 
+            }
+        }
+    };
+    return this.sock.sendMessage(chatId, msg, options);
   }
 
   protected async uploadMedia(
@@ -1005,7 +1051,7 @@ export class WhatsappSessionNoWebCore extends WhatsappSession {
     type,
   ): Promise<any> {
     if (file && ('url' in file || 'data' in file)) {
-      throw new AvailableInPlusVersion('Sending media (image, video, pdf)');
+      return 'url' in file ? { url: file.url } : Buffer.from(file.data, 'base64');
     }
     return;
   }
@@ -1025,8 +1071,35 @@ export class WhatsappSessionNoWebCore extends WhatsappSession {
     );
   }
 
-  sendList(request: SendListRequest): Promise<any> {
-    throw new AvailableInPlusVersion();
+  async sendList(request: SendListRequest): Promise<any> {
+    const chatId = toJID(this.ensureSuffix(request.chatId));
+    // @ts-ignore
+    const sections = request.sections || (request.body && request.body.sections);
+    
+    // @ts-ignore
+    const mappedSections = sections.map((section) => ({
+      title: section.title,
+      rows: section.rows.map((row) => ({
+        title: row.title,
+        rowId: row.rowId,
+        description: row.description,
+      })),
+    }));
+
+    // @ts-ignore
+    const msg = {
+      // @ts-ignore
+      text: request.body?.description || request.description || '',
+      // @ts-ignore
+      footer: request.body?.footer || request.footer,
+      // @ts-ignore
+      title: request.body?.title || request.title,
+      // @ts-ignore
+      buttonText: request.body?.button || request.button,
+      sections: mappedSections,
+    };
+    const options = await this.getMessageOptions(request);
+    return this.sock.sendMessage(chatId, msg, options);
   }
 
   @Activity()
@@ -1798,6 +1871,74 @@ export class WhatsappSessionNoWebCore extends WhatsappSession {
     );
   }
 
+  public async sendImageStatus(status: ImageStatus) {
+    const media = await this.uploadMedia(status.file as RemoteFile | BinaryFile, 'image');
+    const message = {
+        image: media,
+        caption: status.caption,
+    };
+    const jids = await this.prepareJidsForStatus(status.contacts);
+    if (!status.id) {
+      this.upsertMeInJIDs(jids);
+    }
+    const messageId = this.prepareMessageIdForStatus(status);
+    const options: any = {
+      messageId: messageId,
+    };
+    return await this.sendStatusMessage(
+      message,
+      options,
+      jids,
+      status.contacts?.length,
+    );
+  }
+
+  public async sendVoiceStatus(status: VoiceStatus) {
+    const media = await this.uploadMedia(status.file as RemoteFile | BinaryFile, 'audio');
+    const message = {
+        audio: media,
+        mimetype: 'audio/mp4',
+        ptt: true, 
+    };
+    const jids = await this.prepareJidsForStatus(status.contacts);
+    if (!status.id) {
+      this.upsertMeInJIDs(jids);
+    }
+    const messageId = this.prepareMessageIdForStatus(status);
+    const options: any = {
+      messageId: messageId,
+      backgroundColor: status.backgroundColor,
+    };
+    return await this.sendStatusMessage(
+      message,
+      options,
+      jids,
+      status.contacts?.length,
+    );
+  }
+
+  public async sendVideoStatus(status: VideoStatus) {
+    const media = await this.uploadMedia(status.file as RemoteFile | BinaryFile, 'video');
+    const message = {
+        video: media,
+        caption: status.caption,
+    };
+    const jids = await this.prepareJidsForStatus(status.contacts);
+    if (!status.id) {
+      this.upsertMeInJIDs(jids);
+    }
+    const messageId = this.prepareMessageIdForStatus(status);
+    const options: any = {
+      messageId: messageId,
+    };
+    return await this.sendStatusMessage(
+      message,
+      options,
+      jids,
+      status.contacts?.length,
+    );
+  }
+
   protected prepareMessageIdForStatus(status: StatusRequest) {
     if (status.id) {
       this.saveSentMessageId(status.id);
@@ -1857,23 +1998,39 @@ export class WhatsappSessionNoWebCore extends WhatsappSession {
   /**
    * Channels methods
    */
-  public searchChannelsByView(
+  public async searchChannelsByView(
     query: ChannelSearchByView,
   ): Promise<ChannelListResult> {
-    throw new AvailableInPlusVersion();
+    return { 
+        channels: [], 
+        page: { 
+            startCursor: null, 
+            endCursor: null, 
+            hasNextPage: false, 
+            hasPreviousPage: false 
+        } 
+    };
   }
 
-  public searchChannelsByText(
+  public async searchChannelsByText(
     query: ChannelSearchByText,
   ): Promise<ChannelListResult> {
-    throw new AvailableInPlusVersion();
+    return { 
+        channels: [], 
+        page: { 
+            startCursor: null, 
+            endCursor: null, 
+            hasNextPage: false, 
+            hasPreviousPage: false 
+        } 
+    };
   }
 
   public async previewChannelMessages(
     inviteCode: string,
     query: PreviewChannelMessages,
   ): Promise<ChannelMessage[]> {
-    throw new AvailableInPlusVersion();
+    return [];
   }
 
   protected toChannel(newsletter: NOWEBNewsletterMetadata): Channel {

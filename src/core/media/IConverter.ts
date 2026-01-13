@@ -1,4 +1,4 @@
-import { AvailableInPlusVersion } from '../exceptions';
+import { NotImplementedByEngineError } from '../exceptions';
 
 export interface IMediaConverter {
   voice(content: Buffer): Promise<Buffer>;
@@ -7,10 +7,10 @@ export interface IMediaConverter {
 
 export class CoreMediaConverter implements IMediaConverter {
   video(content: Buffer): Promise<Buffer> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError('Media conversion not available in Core');
   }
 
   voice(content: Buffer): Promise<Buffer> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError('Media conversion not available in Core');
   }
 }

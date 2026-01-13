@@ -86,6 +86,7 @@ import {
   MessageReplyRequest,
   MessageTextRequest,
   MessageVoiceRequest,
+  MessageVideoRequest,
   SendSeenRequest,
   WANumberExistResult,
 } from '@waha/structures/chatting.dto';
@@ -790,11 +791,11 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
   }
 
   protected setProfilePicture(file: BinaryFile | RemoteFile): Promise<boolean> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError('setProfilePicture not implemented');
   }
 
   protected deleteProfilePicture(): Promise<boolean> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError('deleteProfilePicture not implemented');
   }
 
   /**
@@ -880,11 +881,11 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
   }
 
   sendPollVote(request: MessagePollVoteRequest) {
-    throw new AvailableInPlusVersion('Poll voting');
+    throw new NotImplementedByEngineError('Poll voting');
   }
 
   sendList(request: SendListRequest): Promise<any> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError();
   }
 
   @Activity()
@@ -1002,21 +1003,49 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
   }
 
   sendImage(request: MessageImageRequest) {
-    throw new AvailableInPlusVersion();
+    return this.sendMedia(request, messages.MediaType.IMAGE);
   }
 
   sendFile(request: MessageFileRequest) {
-    throw new AvailableInPlusVersion();
+    return this.sendMedia(request, messages.MediaType.DOCUMENT);
   }
 
   sendVoice(request: MessageVoiceRequest) {
-    throw new AvailableInPlusVersion();
+    return this.sendMedia(request, messages.MediaType.AUDIO);
+  }
+
+  sendVideo(request: MessageVideoRequest) {
+    return this.sendMedia(request, messages.MediaType.VIDEO);
+  }
+
+  protected async sendMedia(
+    request: MessageFileRequest,
+    mediaType: messages.MediaType,
+  ) {
+    const jid = toJID(this.ensureSuffix(request.chatId));
+    const file = request.file;
+    // @ts-ignore
+    const media = await this.mediaManager.processMedia<messages.Media>(
+      // @ts-ignore
+      new GOWSMediaSenderProcessor(mediaType, request),
+      file,
+    );
+    const message = new messages.MessageRequest({
+      jid: jid,
+      session: this.session,
+      // @ts-ignore
+      media: media,
+      replyTo: getMessageIdFromSerialized(request.reply_to),
+    });
+    const response = await promisify(this.client.SendMessage)(message);
+    const data = response.toObject();
+    return this.messageResponse(jid, data);
   }
 
   sendLinkCustomPreview(
     request: MessageLinkCustomPreviewRequest,
   ): Promise<any> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError();
   }
 
   @Activity()
@@ -1484,20 +1513,20 @@ export class WhatsappSessionGoWSCore extends WhatsappSession {
   public searchChannelsByView(
     query: ChannelSearchByView,
   ): Promise<ChannelListResult> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError('searchChannelsByView not implemented');
   }
 
   public searchChannelsByText(
     query: ChannelSearchByText,
   ): Promise<ChannelListResult> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError('searchChannelsByText not implemented');
   }
 
   public async previewChannelMessages(
     inviteCode: string,
     query: PreviewChannelMessages,
   ): Promise<ChannelMessage[]> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError('previewChannelMessages not implemented');
   }
 
   protected toChannel(newsletter: messages.Newsletter): Channel {

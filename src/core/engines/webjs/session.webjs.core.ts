@@ -74,6 +74,7 @@ import {
   MessageReplyRequest,
   MessageStarRequest,
   MessageTextRequest,
+  MessageVideoRequest,
   MessageVoiceRequest,
   SendSeenRequest,
   WANumberExistResult,
@@ -117,7 +118,14 @@ import {
 } from '@waha/structures/responses.dto';
 import { BrowserTraceQuery } from '@waha/structures/server.debug.dto';
 import { MeInfo } from '@waha/structures/sessions.dto';
-import { StatusRequest, TextStatus } from '@waha/structures/status.dto';
+import {
+  DeleteStatusRequest,
+  ImageStatus,
+  StatusRequest,
+  TextStatus,
+  VideoStatus,
+  VoiceStatus,
+} from '@waha/structures/status.dto';
 import {
   EnginePayload,
   WAMessageAckBody,
@@ -222,7 +230,7 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
     args.unshift(`--a-waha-timestamp=${new Date()}`);
     args.unshift(`--a-waha-session=${this.name}`);
     const defaultUA =
-      'AutomationHub/1.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
+      'Wahub/1.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36';
     const configuredUA = this.engineConfig?.userAgent || process.env.WAHA_WEBJS_USER_AGENT;
     let userAgent = configuredUA || defaultUA;
     if (!/Chrome\/[0-9]/.test(userAgent) || !/Safari\/[0-9]/.test(userAgent)) {
@@ -647,13 +655,14 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
     return true;
   }
 
-  protected setProfilePicture(file: BinaryFile | RemoteFile): Promise<boolean> {
-    throw new AvailableInPlusVersion();
+  private async getMedia(file: BinaryFile | RemoteFile): Promise<MessageMedia> {
+    if ('url' in file) {
+      return await MessageMedia.fromUrl(file.url, { unsafeMime: true });
+    } else {
+      return new MessageMedia(file.mimetype, file.data, file.filename);
+    }
   }
 
-  protected deleteProfilePicture(): Promise<boolean> {
-    throw new AvailableInPlusVersion();
-  }
 
   /**
    * Other methods
@@ -722,20 +731,56 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
     );
   }
 
-  sendImage(request: MessageImageRequest) {
-    throw new AvailableInPlusVersion();
+  async sendImage(request: MessageImageRequest) {
+    const options = this.getMessageOptions(request);
+    const media = await this.getMedia(request.file as BinaryFile | RemoteFile);
+    return this.whatsapp.sendMessage(
+      this.ensureSuffix(request.chatId),
+      media,
+      { ...options, caption: request.caption }
+    );
   }
 
-  sendFile(request: MessageFileRequest) {
-    throw new AvailableInPlusVersion();
+  async sendFile(request: MessageFileRequest) {
+    const options = this.getMessageOptions(request);
+    const media = await this.getMedia(request.file as BinaryFile | RemoteFile);
+    return this.whatsapp.sendMessage(
+      this.ensureSuffix(request.chatId),
+      media,
+      options
+    );
   }
 
-  sendVoice(request: MessageVoiceRequest) {
-    throw new AvailableInPlusVersion();
+  async sendVoice(request: MessageVoiceRequest) {
+    const options = this.getMessageOptions(request);
+    const media = await this.getMedia(request.file as BinaryFile | RemoteFile);
+    return this.whatsapp.sendMessage(
+      this.ensureSuffix(request.chatId),
+      media,
+      { ...options, sendAudioAsVoice: true }
+    );
   }
 
-  sendButtonsReply(request: MessageButtonReply) {
-    throw new AvailableInPlusVersion();
+  async sendVideo(request: MessageVideoRequest) {
+    const options = this.getMessageOptions(request);
+    const media = await this.getMedia(request.file as BinaryFile | RemoteFile);
+    return this.whatsapp.sendMessage(
+      this.ensureSuffix(request.chatId),
+      media,
+      { ...options, caption: request.caption }
+    );
+  }
+
+  @Activity()
+  async sendButtonsReply(request: MessageButtonReply) {
+    const options = this.getMessageOptions(request);
+    // @ts-ignore
+    const body = request.selectedDisplayText || request.selectedId;
+    return this.whatsapp.sendMessage(
+      this.ensureSuffix(request.chatId),
+      body,
+      options,
+    );
   }
 
   @Activity()
@@ -1294,29 +1339,72 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
   /**
    * Channels methods
    */
-  public searchChannelsByView(
+  public async searchChannelsByView(
     query: ChannelSearchByView,
   ): Promise<ChannelListResult> {
-    throw new AvailableInPlusVersion();
+    const viewMap = {
+      RECOMMENDED: 0,
+      TRENDING: 1,
+      POPULAR: 2,
+      NEW: 3,
+    };
+    const view = viewMap[query.view] ?? 0;
+    const channels = await this.whatsapp.searchChannels({
+      view: view,
+      limit: query.limit,
+    });
+    // @ts-ignore
+    const converted = channels.map(this.ChatToChannel);
+    return {
+      channels: converted,
+      page: {
+        startCursor: null,
+        endCursor: null,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    };
   }
 
-  public searchChannelsByText(
+  public async searchChannelsByText(
     query: ChannelSearchByText,
   ): Promise<ChannelListResult> {
-    throw new AvailableInPlusVersion();
+    const channels = await this.whatsapp.searchChannels({
+      searchText: query.text,
+      limit: query.limit,
+    });
+    // @ts-ignore
+    const converted = channels.map(this.ChatToChannel);
+    return {
+      channels: converted,
+      page: {
+        startCursor: null,
+        endCursor: null,
+        hasNextPage: false,
+        hasPreviousPage: false,
+      },
+    };
   }
 
   public async previewChannelMessages(
     inviteCode: string,
     query: PreviewChannelMessages,
   ): Promise<ChannelMessage[]> {
-    throw new AvailableInPlusVersion();
+    throw new NotImplementedByEngineError(
+      'Channels preview not implemented in WEBJS yet',
+    );
   }
 
   protected ChatToChannel(chat: WEBJSChannel): Channel {
     // @ts-ignore
     const metadata = chat.channelMetadata;
-    let role = metadata.membershipType.toUpperCase();
+    // @ts-ignore
+    if (chat.newsletterMetadata) {
+      // @ts-ignore
+      return this.ChannelMetadataToChannel(chat.newsletterMetadata);
+    }
+
+    let role = metadata?.membershipType?.toUpperCase() || ChannelRole.GUEST;
     if (role === 'VIEWER') {
       role = ChannelRole.GUEST;
     }
@@ -1324,42 +1412,44 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
       id: chat.id._serialized,
       name: chat.name,
       description: chat.description,
-      invite: getChannelInviteLink(metadata.inviteCode),
+      invite: metadata?.inviteCode ? getChannelInviteLink(metadata.inviteCode) : null,
       preview: null,
       picture: null,
-      verified: metadata.verified,
+      verified: metadata?.verified || false,
       role: role,
       subscribersCount: null,
     };
   }
 
   protected ChannelMetadataToChannel(metadata: any): Channel {
-    let role = metadata.membershipType?.toUpperCase();
+    let role = metadata?.membershipType?.toUpperCase();
     if (role === 'VIEWER') {
       role = ChannelRole.GUEST;
     } else if (!role) {
       role = ChannelRole.GUEST;
     }
     return {
-      id: metadata.id,
-      name: metadata.titleMetadata.title,
-      description: metadata.descriptionMetadata.description,
-      invite: metadata.inviteLink,
-      preview: metadata.pictureUrl,
-      picture: metadata.pictureUrl,
-      verified: metadata.isVerified,
+      id: metadata?.id?._serialized || metadata?.id,
+      name: metadata?.titleMetadata?.title || metadata?.name,
+      description: metadata?.descriptionMetadata?.description || metadata?.description,
+      invite: metadata?.inviteLink,
+      preview: metadata?.pictureUrl,
+      picture: metadata?.pictureUrl,
+      verified: metadata?.isVerified || false,
       role: role,
-      subscribersCount: metadata.subscribersCount,
+      subscribersCount: metadata?.subscribersCount,
     };
   }
 
   @Activity()
   public async channelsList(query: ListChannelsQuery): Promise<Channel[]> {
     const data = await this.whatsapp.getChannels();
-    let channels = data.map(this.ChatToChannel);
+    // @ts-ignore
+    let channels: Channel[] = data.map(this.ChatToChannel.bind(this));
     if (query.role) {
-      // @ts-ignore
-      channels = channels.filter((channel) => channel.role === query.role);
+      channels = channels.filter(
+        (channel) => channel.role === (query.role as unknown as ChannelRole),
+      );
     }
 
     // Exclude GUEST, browser saves the data
@@ -1378,14 +1468,37 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
     return channels;
   }
 
-  public channelsCreateChannel(
+  public async channelsCreateChannel(
     request: CreateChannelRequest,
   ): Promise<Channel> {
-    throw new NotImplementedByEngineError();
+    let picture = null;
+    if (request.picture) {
+      // TODO: Handle picture
+    }
+
+    const result = await this.whatsapp.createChannel(request.name, {
+      description: request.description,
+      picture: picture,
+    });
+
+    if (typeof result === 'string') {
+      throw new UnprocessableEntityException(result);
+    }
+
+    const chat = await this.whatsapp.getChatById(result.nid._serialized);
+    // @ts-ignore
+    return this.ChatToChannel(chat);
   }
 
   public async channelsGetChannel(id: string): Promise<Channel> {
-    return await this.channelsGetChannelByInviteCode(id);
+    // If it's an invite code, use getChannelByInviteCode
+    if (!id.includes('@')) {
+      return await this.channelsGetChannelByInviteCode(id);
+    }
+    // Otherwise get by ID
+    const chat = await this.whatsapp.getChatById(id);
+    // @ts-ignore
+    return this.ChatToChannel(chat);
   }
 
   @Activity()
@@ -1400,24 +1513,27 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
     return channel;
   }
 
-  public channelsDeleteChannel(id: string): Promise<void> {
-    throw new NotImplementedByEngineError();
+  public async channelsDeleteChannel(id: string): Promise<void> {
+    await this.whatsapp.deleteChannel(id);
   }
 
-  public channelsFollowChannel(id: string): Promise<void> {
-    throw new NotImplementedByEngineError();
+  public async channelsFollowChannel(id: string): Promise<void> {
+    await this.whatsapp.subscribeToChannel(id);
   }
 
-  public channelsUnfollowChannel(id: string): Promise<void> {
-    throw new NotImplementedByEngineError();
+  public async channelsUnfollowChannel(id: string): Promise<void> {
+    // @ts-ignore
+    await this.whatsapp.unsubscribeFromChannel(id);
   }
 
-  public channelsMuteChannel(id: string): Promise<void> {
-    throw new NotImplementedByEngineError();
+  public async channelsMuteChannel(id: string): Promise<void> {
+    const chat = await this.whatsapp.getChatById(id);
+    await chat.mute();
   }
 
-  public channelsUnmuteChannel(id: string): Promise<void> {
-    throw new NotImplementedByEngineError();
+  public async channelsUnmuteChannel(id: string): Promise<void> {
+    const chat = await this.whatsapp.getChatById(id);
+    await chat.unmute();
   }
 
   /**
@@ -1515,7 +1631,84 @@ export class WhatsappSessionWebJSCore extends WhatsappSession {
   }
 
   @Activity()
-  public sendTextStatus(status: TextStatus) {
+  async sendImageStatus(status: ImageStatus) {
+    this.checkStatusRequest(status);
+    const media = await this.getMedia(status.file as BinaryFile | RemoteFile);
+    return this.whatsapp.sendMessage('status@broadcast', media, {
+      caption: status.caption,
+    });
+  }
+
+  @Activity()
+  async sendVoiceStatus(status: VoiceStatus) {
+    this.checkStatusRequest(status);
+    const media = await this.getMedia(status.file as BinaryFile | RemoteFile);
+    return this.whatsapp.sendMessage('status@broadcast', media, {
+        sendAudioAsVoice: true,
+    });
+  }
+
+  @Activity()
+  async sendVideoStatus(status: VideoStatus) {
+    this.checkStatusRequest(status);
+    const media = await this.getMedia(status.file as BinaryFile | RemoteFile);
+    return this.whatsapp.sendMessage('status@broadcast', media, {
+      caption: status.caption,
+    });
+  }
+
+  @Activity()
+  async deleteStatus(request: DeleteStatusRequest) {
+    // @ts-ignore
+    const messageId = request.id || request.messageId;
+    if (!messageId) {
+        throw new UnprocessableEntityException('id is required');
+    }
+    const msg = await this.whatsapp.getMessageById(messageId);
+    return msg.delete(true);
+  }
+
+  protected async setProfilePicture(
+    file: BinaryFile | RemoteFile,
+  ): Promise<boolean> {
+    const media = await this.getMedia(file);
+    // @ts-ignore
+    if (this.whatsapp.setProfilePicture) {
+      // @ts-ignore
+      await this.whatsapp.setProfilePicture(media);
+      return true;
+    }
+    // Fallback or try via 'me' chat
+    const me = this.whatsapp.info.wid._serialized;
+    const chat = await this.whatsapp.getChatById(me);
+    // @ts-ignore
+    if (chat.setProfilePicture) {
+       // @ts-ignore
+       await chat.setProfilePicture(media);
+       return true;
+    }
+    throw new NotImplementedByEngineError('setProfilePicture not supported by underlying library version');
+  }
+
+  protected async deleteProfilePicture(): Promise<boolean> {
+     // @ts-ignore
+     if (this.whatsapp.deleteProfilePicture) {
+       // @ts-ignore
+       await this.whatsapp.deleteProfilePicture();
+       return true;
+     }
+      const me = this.whatsapp.info.wid._serialized;
+      const chat = await this.whatsapp.getChatById(me);
+      // @ts-ignore
+      if (chat.deleteProfilePicture) {
+          // @ts-ignore
+          await chat.deleteProfilePicture();
+          return true;
+      }
+      throw new NotImplementedByEngineError('deleteProfilePicture not supported by underlying library version');
+  }
+
+  public async sendTextStatus(status: TextStatus) {
     this.checkStatusRequest(status);
     return this.whatsapp.sendTextStatus(status);
   }
