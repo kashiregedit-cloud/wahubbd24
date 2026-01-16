@@ -7,6 +7,8 @@ import {
   Query,
   UsePipes,
   ValidationPipe,
+  HttpException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import { WAHAValidationPipe } from '@waha/nestjs/pipes/WAHAValidationPipe';
@@ -58,12 +60,20 @@ export class ChattingController {
   @Post('/sendText')
   @ApiOperation({ summary: 'Send a text message' })
   async sendText(@Body() request: MessageTextRequest): Promise<WAMessage> {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    if (mentionsAll(request)) {
-      validateRequestMentions(request);
-      request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      if (mentionsAll(request)) {
+        validateRequestMentions(request);
+        request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+      }
+      return await whatsapp.sendText(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send text message',
+      );
     }
-    return whatsapp.sendText(request);
   }
 
   @Post('/sendImage')
@@ -73,12 +83,20 @@ export class ChattingController {
       'Either from an URL or base64 data - look at the request schemas for details.',
   })
   async sendImage(@Body() request: MessageImageRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    if (mentionsAll(request)) {
-      validateRequestMentions(request);
-      request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      if (mentionsAll(request)) {
+        validateRequestMentions(request);
+        request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+      }
+      return whatsapp.sendImage(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send image',
+      );
     }
-    return whatsapp.sendImage(request);
   }
 
   @Post('/sendFile')
@@ -88,12 +106,20 @@ export class ChattingController {
       'Either from an URL or base64 data - look at the request schemas for details.',
   })
   async sendFile(@Body() request: MessageFileRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    if (mentionsAll(request)) {
-      validateRequestMentions(request);
-      request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      if (mentionsAll(request)) {
+        validateRequestMentions(request);
+        request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+      }
+      return whatsapp.sendFile(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send file',
+      );
     }
-    return whatsapp.sendFile(request);
   }
 
   @Post('/sendVoice')
@@ -103,8 +129,16 @@ export class ChattingController {
       'Either from an URL or base64 data - look at the request schemas for details.',
   })
   async sendVoice(@Body() request: MessageVoiceRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendVoice(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendVoice(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send voice message',
+      );
+    }
   }
 
   @Post('/sendVideo')
@@ -114,12 +148,20 @@ export class ChattingController {
       'Either from an URL or base64 data - look at the request schemas for details.',
   })
   async sendVideo(@Body() request: MessageVideoRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    if (mentionsAll(request)) {
-      validateRequestMentions(request);
-      request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      if (mentionsAll(request)) {
+        validateRequestMentions(request);
+        request.mentions = await whatsapp.resolveMentionsAll(request.chatId);
+      }
+      return whatsapp.sendVideo(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send video',
+      );
     }
-    return whatsapp.sendVideo(request);
   }
 
   @Post('/send/link-custom-preview')
@@ -132,13 +174,25 @@ export class ChattingController {
   async sendLinkCustomPreview(
     @Body() request: MessageLinkCustomPreviewRequest,
   ): Promise<any> {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    if (!request.text.includes(request.preview.url)) {
-      throw new Error(
-        '"text" must include the URL provided in the "preview.url"',
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      if (!request.text.includes(request.preview.url)) {
+        throw new Error(
+          '"text" must include the URL provided in the "preview.url"',
+        );
+      }
+      return whatsapp.sendLinkCustomPreview(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: request.session,
+          chatId: request.chatId,
+          url: request.preview?.url,
+        },
+        'Failed to send link with custom preview',
       );
     }
-    return whatsapp.sendLinkCustomPreview(request);
   }
 
   @Post('/sendButtons')
@@ -149,8 +203,16 @@ export class ChattingController {
   })
   @UsePipes(new WAHAValidationPipe())
   async sendButtons(@Body() request: SendButtonsRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendButtons(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendButtons(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send buttons message',
+      );
+    }
   }
 
   @Post('/sendList')
@@ -160,61 +222,134 @@ export class ChattingController {
   })
   @UsePipes(new WAHAValidationPipe())
   async sendList(@Body() request: SendListRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendList(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendList(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send list message',
+      );
+    }
   }
 
   @Post('/forwardMessage')
   async forwardMessage(
     @Body() request: MessageForwardRequest,
   ): Promise<WAMessage> {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return await whatsapp.forwardMessage(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return await whatsapp.forwardMessage(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: request.session,
+          chatId: request.chatId,
+          messageId: request.messageId,
+        },
+        'Failed to forward message',
+      );
+    }
   }
 
   @Post('/sendSeen')
   async sendSeen(@Body() chat: SendSeenRequest) {
-    const hasMessageId = chat.messageIds?.length > 0 || Boolean(chat.messageId);
-    if (!hasMessageId) {
+    try {
+      const hasMessageId =
+        chat.messageIds?.length > 0 || Boolean(chat.messageId);
+      if (!hasMessageId) {
+        const whatsapp = await this.manager.getWorkingSession(chat.session);
+        const query: ReadChatMessagesQuery = {
+          messages: null,
+          days: 7,
+        };
+        return whatsapp.readChatMessages(chat.chatId, query);
+      }
       const whatsapp = await this.manager.getWorkingSession(chat.session);
-      const query: ReadChatMessagesQuery = {
-        messages: null,
-        days: 7,
-      };
-      return whatsapp.readChatMessages(chat.chatId, query);
+      return whatsapp.sendSeen(chat);
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: chat.session,
+          chatId: chat.chatId,
+          messageId: chat.messageId,
+          messageIds: chat.messageIds,
+        },
+        'Failed to send seen',
+      );
     }
-    const whatsapp = await this.manager.getWorkingSession(chat.session);
-    return whatsapp.sendSeen(chat);
   }
 
   @Post('/startTyping')
   async startTyping(@Body() chat: ChatRequest) {
     // It's infinitive action
-    const whatsapp = await this.manager.getWorkingSession(chat.session);
-    await whatsapp.startTyping(chat);
-    return { result: true };
+    try {
+      const whatsapp = await this.manager.getWorkingSession(chat.session);
+      await whatsapp.startTyping(chat);
+      return { result: true };
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: chat.session, chatId: chat.chatId },
+        'Failed to start typing',
+      );
+    }
   }
 
   @Post('/stopTyping')
   async stopTyping(@Body() chat: ChatRequest) {
-    const whatsapp = await this.manager.getWorkingSession(chat.session);
-    await whatsapp.stopTyping(chat);
-    return { result: true };
+    try {
+      const whatsapp = await this.manager.getWorkingSession(chat.session);
+      await whatsapp.stopTyping(chat);
+      return { result: true };
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: chat.session, chatId: chat.chatId },
+        'Failed to stop typing',
+      );
+    }
   }
 
   @Put('/reaction')
   @ApiOperation({ summary: 'React to a message with an emoji' })
   async setReaction(@Body() request: MessageReactionRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.setReaction(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.setReaction(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: request.session,
+          messageId: request.messageId,
+        },
+        'Failed to set reaction',
+      );
+    }
   }
 
   @Put('/star')
   @ApiOperation({ summary: 'Star or unstar a message' })
   async setStar(@Body() request: MessageStarRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    await whatsapp.setStar(request);
-    return;
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      await whatsapp.setStar(request);
+      return;
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: request.session,
+          chatId: request.chatId,
+          messageId: request.messageId,
+        },
+        'Failed to set star',
+      );
+    }
   }
 
   @Post('/sendPoll')
@@ -223,8 +358,16 @@ export class ChattingController {
     description: 'You can use it as buttons or list replacement',
   })
   async sendPoll(@Body() request: MessagePollRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendPoll(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendPoll(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send poll',
+      );
+    }
   }
 
   @Post('/sendPollVote')
@@ -234,20 +377,49 @@ export class ChattingController {
   })
   @UsePipes(new WAHAValidationPipe())
   async sendPollVote(@Body() request: MessagePollVoteRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendPollVote(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendPollVote(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: request.session,
+          chatId: request.chatId,
+          pollMessageId: request.pollMessageId,
+          pollServerId: request.pollServerId,
+        },
+        'Failed to send poll vote',
+      );
+    }
   }
 
   @Post('/sendLocation')
   async sendLocation(@Body() request: MessageLocationRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendLocation(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendLocation(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send location',
+      );
+    }
   }
 
   @Post('/sendContactVcard')
   async sendContactVcard(@Body() request: MessageContactVcardRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendContactVCard(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendContactVCard(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send contact vcard',
+      );
+    }
   }
 
   @Post('/send/buttons/reply')
@@ -256,18 +428,39 @@ export class ChattingController {
   })
   @UsePipes(new ValidationPipe({ transform: true, whitelist: true }))
   async sendButtonsReply(@Body() request: MessageButtonReply) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendButtonsReply(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendButtonsReply(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: request.session,
+          chatId: request.chatId,
+          replyTo: request.replyTo,
+          selectedButtonID: request.selectedButtonID,
+        },
+        'Failed to send buttons reply',
+      );
+    }
   }
 
   @Get('/sendText')
   @ApiOperation({ summary: 'Send a text message', deprecated: true })
   async sendTextGet(@Query() query: MessageTextQuery) {
-    const whatsapp = await this.manager.getWorkingSession(query.session);
-    const msg = new MessageTextRequest();
-    msg.chatId = query.phone;
-    msg.text = query.text;
-    return whatsapp.sendText(msg);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(query.session);
+      const msg = new MessageTextRequest();
+      msg.chatId = query.phone;
+      msg.text = query.text;
+      return whatsapp.sendText(msg);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: query.session, chatId: query.phone },
+        'Failed to send text message (deprecated GET)',
+      );
+    }
   }
 
   @Get('/messages')
@@ -281,9 +474,17 @@ export class ChattingController {
     @Query() query: GetMessageQuery,
     @Query() filter: GetChatMessagesFilter,
   ) {
-    filter = transformAck(filter);
-    const whatsapp = await this.manager.getWorkingSession(query.session);
-    return whatsapp.getChatMessages(query.chatId, query, filter);
+    try {
+      filter = transformAck(filter);
+      const whatsapp = await this.manager.getWorkingSession(query.session);
+      return whatsapp.getChatMessages(query.chatId, query, filter);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: query.session, chatId: query.chatId },
+        'Failed to get messages',
+      );
+    }
   }
 
   @Get('/checkNumberStatus')
@@ -295,8 +496,16 @@ export class ChattingController {
   async DEPRECATED_checkNumberStatus(
     @Query() request: CheckNumberStatusQuery,
   ): Promise<WANumberExistResult> {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.checkNumberStatus(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.checkNumberStatus(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, phone: request.phone },
+        'Failed to check number status',
+      );
+    }
   }
 
   @Post('/reply')
@@ -306,14 +515,48 @@ export class ChattingController {
     deprecated: true,
   })
   async reply(@Body() request: MessageReplyRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.reply(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.reply(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        {
+          session: request.session,
+          chatId: request.chatId,
+        },
+        'Failed to reply to message',
+      );
+    }
   }
 
   @Post('/sendLinkPreview')
   @ApiOperation({ deprecated: true })
   async sendLinkPreview_DEPRECATED(@Body() request: MessageLinkPreviewRequest) {
-    const whatsapp = await this.manager.getWorkingSession(request.session);
-    return whatsapp.sendLinkPreview(request);
+    try {
+      const whatsapp = await this.manager.getWorkingSession(request.session);
+      return whatsapp.sendLinkPreview(request);
+    } catch (error) {
+      this.handleError(
+        error,
+        { session: request.session, chatId: request.chatId },
+        'Failed to send link preview',
+      );
+    }
+  }
+
+  private handleError(
+    error: unknown,
+    context: Record<string, unknown>,
+    message: string,
+  ): never {
+    if (error instanceof HttpException) {
+      throw error;
+    }
+    throw new UnprocessableEntityException({
+      error: message,
+      details: `${error}`,
+      ...context,
+    });
   }
 }
